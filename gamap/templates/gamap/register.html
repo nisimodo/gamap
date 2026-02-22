@@ -1,0 +1,89 @@
+{% extends 'gamap/base.html' %}
+
+{% block title %}アカウント登録 - Gamap{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <h1>アカウント登録</h1>
+        <form id="register-form" class="auth-form">
+            <div class="form-group">
+                <label for="username">ユーザー名</label>
+                <input type="text" id="username" name="username" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">パスワード</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password-confirm">パスワード（確認）</label>
+                <input type="password" id="password-confirm" name="password_confirm" required>
+            </div>
+            
+            <div id="error-message" class="error-message hidden"></div>
+            
+            <button type="submit" class="btn-primary">アカウント登録</button>
+        </form>
+        
+        <p class="auth-link">既にアカウントをお持ちの方は<a href="{% url 'login' %}">こちら</a></p>
+    </div>
+</div>
+
+<script>
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    const passwordConfirm = document.getElementById('password-confirm').value;
+    const errorEl = document.getElementById('error-message');
+    
+    if (password !== passwordConfirm) {
+        errorEl.textContent = 'パスワードが一致しません。';
+        errorEl.classList.remove('hidden');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/register/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({ username, password })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            window.location.href = '/';
+        } else {
+            errorEl.textContent = data.error || 'エラーが発生しました。';
+            errorEl.classList.remove('hidden');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        errorEl.textContent = 'エラーが発生しました。';
+        errorEl.classList.remove('hidden');
+    }
+});
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Gamap - ゲームセンター地図{% endblock %}</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/static/css/style.css?v=2">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- ヘッダー -->
+    <header class="header">
+        <div class="header-container">
+            <div class="header-left">
+                <a href="{% url 'map' %}" class="logo">Gamap</a>
+            </div>
+            <nav class="header-nav">
+                <a href="{% url 'advanced_search' %}" class="nav-btn">詳細検索</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'profile' %}" class="nav-btn">プロフィール</a>
+                    <a href="{% url 'logout' %}" class="nav-btn logout-btn">ログアウト</a>
+                {% else %}
+                    <a href="{% url 'login' %}" class="nav-btn">ログイン</a>
+                    <a href="{% url 'register' %}" class="nav-btn">アカウント登録</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/js/common.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

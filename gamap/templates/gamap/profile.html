@@ -1,0 +1,125 @@
+{% extends 'gamap/base.html' %}
+
+{% block title %}プロフィール - Gamap{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="profile-header">
+        <h1>プロフィール</h1>
+        <p class="username">{{ user.username }}</p>
+    </div>
+    
+    <div class="profile-pins">
+        <h2>投稿した情報一覧</h2>
+        
+        {% if pins %}
+            <div class="pins-grid">
+                {% for pin in pins %}
+                    <div class="pin-card">
+                        <div class="pin-header">
+                            <h3>{{ pin.cabinet_infos.first.building_name|default:"(建物名なし)" }}</h3>
+                            <p class="pin-location">座標: {{ pin.latitude }}, {{ pin.longitude }}</p>
+                        </div>
+                        
+                        <div class="pin-cabinets">
+                            {% for cabinet_info in pin.cabinet_infos.all %}
+                                <div class="cabinet-item">
+                                    <p><strong>{{ cabinet_info.get_cabinet_type_display }}</strong></p>
+                                    <ul>
+                                        <li>料金: {{ cabinet_info.get_price_display }}</li>
+                                        <li>曲数: {{ cabinet_info.song_count }}曲</li>
+                                        <li>都道府県: {{ cabinet_info.get_prefecture_display }}</li>
+                                    </ul>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        
+                        <div class="pin-actions">
+                            <a href="/?pin={{ pin.id }}" class="btn-secondary">地図で確認</a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="empty-message">まだピンを投稿していません。</p>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.profile-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.profile-header {
+    text-align: center;
+    margin-bottom: 40px;
+    border-bottom: 2px solid #333;
+    padding-bottom: 20px;
+}
+
+.username {
+    font-size: 18px;
+    color: #666;
+    margin-top: 10px;
+}
+
+.pins-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+}
+
+.pin-card {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 15px;
+    background-color: #f9f9f9;
+}
+
+.pin-header h3 {
+    margin: 0 0 5px 0;
+    color: #333;
+}
+
+.pin-location {
+    color: #999;
+    font-size: 12px;
+    margin: 5px 0 15px 0;
+}
+
+.pin-cabinets {
+    margin-bottom: 15px;
+}
+
+.cabinet-item {
+    margin-bottom: 10px;
+    padding: 10px;
+    background-color: white;
+    border-left: 3px solid #2c3e50;
+}
+
+.cabinet-item p {
+    margin: 0 0 5px 0;
+}
+
+.cabinet-item ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 14px;
+}
+
+.pin-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.empty-message {
+    text-align: center;
+    color: #999;
+    padding: 40px 20px;
+}
+</style>
+{% endblock %}

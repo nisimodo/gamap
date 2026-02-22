@@ -1,0 +1,180 @@
+{% extends 'gamap/base.html' %}
+
+{% block title %}地図 - Gamap{% endblock %}
+
+{% block content %}
+<div class="map-container">
+    <!-- 地図 -->
+    <div id="map" class="map"></div>
+    
+    <!-- サイドバー -->
+    <div id="sidebar" class="sidebar">
+        <div class="sidebar-toggle">
+            <button id="sidebar-toggle-btn" class="sidebar-toggle-btn">☰</button>
+        </div>
+        
+        <div class="sidebar-content">
+            <div id="sidebar-empty-message" class="sidebar-empty-message hidden">
+                ピンを選択するか新規ピンを追加してください
+            </div>
+            <!-- 情報入力フォーム -->
+            <div id="input-form" class="form-section">
+                <h2>筐体情報を追加</h2>
+                <form id="cabinet-form" class="cabinet-form">
+                    <div class="form-group">
+                        <label for="building-name">建物名</label>
+                        <input type="text" id="building-name" name="building_name" placeholder="建物名（任意）">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="cabinet-type">筐体名</label>
+                        <select id="cabinet-type" name="cabinet_type" required>
+                            <option value="">筐体を選択</option>
+                            <!-- 既存筐体はJavaScriptで動的に読み込まれます -->
+                        </select>
+                        <div id="new-cabinet-input" class="hidden">
+                            <input type="text" id="new-cabinet-name" placeholder="新しい筐体名">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="price">料金</label>
+                        <select id="price" name="price" default="100">
+                            <option value="100">100円</option>
+                            <option value="200">200円</option>
+                            <option value="300">300円</option>
+                            <option value="400">400円</option>
+                            <option value="500">500円以上</option>
+                            <option value="free">フリー</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="song-count">曲数</label>
+                        <select id="song-count" name="song_count" default="3">
+                            <option value="1">1曲</option>
+                            <option value="2">2曲</option>
+                            <option value="3">3曲</option>
+                            <option value="4">4曲</option>
+                            <option value="5">5曲</option>
+                            <option value="6">6曲</option>
+                            <option value="7">7曲</option>
+                            <option value="8">8曲</option>
+                            <option value="9">9曲</option>
+                            <option value="10">10曲以上</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="machine-count">台数</label>
+                        <select id="machine-count" name="machine_count" default="1">
+                            <option value="1" selected>1台</option>
+                            <option value="2">2台</option>
+                            <option value="3">3台</option>
+                            <option value="4">4台</option>
+                            <option value="5">5台</option>
+                            <option value="6">6台</option>
+                            <option value="7">7台</option>
+                            <option value="8">8台</option>
+                            <option value="9">9台</option>
+                            <option value="10">10台以上</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="prefecture">都道府県</label>
+                        <select id="prefecture" name="prefecture" default="other">
+                            <option value="other">その他</option>
+                            <option value="hokkaido">北海道</option>
+                            <option value="aomori">青森県</option>
+                            <option value="iwate">岩手県</option>
+                            <option value="miyagi">宮城県</option>
+                            <option value="akita">秋田県</option>
+                            <option value="yamagata">山形県</option>
+                            <option value="fukushima">福島県</option>
+                            <option value="ibaraki">茨城県</option>
+                            <option value="tochigi">栃木県</option>
+                            <option value="gunma">群馬県</option>
+                            <option value="saitama">埼玉県</option>
+                            <option value="chiba">千葉県</option>
+                            <option value="tokyo">東京都</option>
+                            <option value="kanagawa">神奈川県</option>
+                            <option value="niigata">新潟県</option>
+                            <option value="toyama">富山県</option>
+                            <option value="ishikawa">石川県</option>
+                            <option value="fukui">福井県</option>
+                            <option value="yamanashi">山梨県</option>
+                            <option value="nagano">長野県</option>
+                            <option value="gifu">岐阜県</option>
+                            <option value="shizuoka">静岡県</option>
+                            <option value="aichi">愛知県</option>
+                            <option value="mie">三重県</option>
+                            <option value="shiga">滋賀県</option>
+                            <option value="kyoto">京都府</option>
+                            <option value="osaka">大阪府</option>
+                            <option value="hyogo">兵庫県</option>
+                            <option value="nara">奈良県</option>
+                            <option value="wakayama">和歌山県</option>
+                            <option value="tottori">鳥取県</option>
+                            <option value="shimane">島根県</option>
+                            <option value="okayama">岡山県</option>
+                            <option value="hiroshima">広島県</option>
+                            <option value="yamaguchi">山口県</option>
+                            <option value="tokushima">徳島県</option>
+                            <option value="kagawa">香川県</option>
+                            <option value="ehime">愛媛県</option>
+                            <option value="kochi">高知県</option>
+                            <option value="fukuoka">福岡県</option>
+                            <option value="saga">佐賀県</option>
+                            <option value="nagasaki">長崎県</option>
+                            <option value="kumamoto">熊本県</option>
+                            <option value="oita">大分県</option>
+                            <option value="miyazaki">宮崎県</option>
+                            <option value="kagoshima">鹿児島県</option>
+                            <option value="okinawa">沖縄県</option>
+                        </select>
+                    </div>
+                    
+                    <div id="form-error" class="error-message hidden"></div>
+                    
+                    <div class="form-buttons">
+                        <button type="submit" class="btn-primary">情報を投稿</button>
+                        <button type="button" id="cancel-btn" class="btn-secondary">キャンセル</button>
+                    </div>
+                    <div id="edit-actions" class="edit-actions hidden">
+                        <button type="button" id="edit-delete-btn" class="btn-secondary">削除</button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- 情報表示セクション -->
+            <div id="detail-section" class="form-section hidden">
+                <div class="detail-header-actions">
+                    <button id="back-to-input" class="btn-secondary">戻る</button>
+                    <button id="route-from-current" class="btn-secondary">直線距離</button>
+                </div>
+                <div id="route-info" class="route-info hidden"></div>
+                <div id="detail-content"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 検索バーとズームコントロール -->
+    <div class="map-controls">
+        <div class="zoom-controls">
+            <button id="zoom-in" class="zoom-btn">+</button>
+            <button id="zoom-out" class="zoom-btn">−</button>
+        </div>
+        
+        <div class="search-container">
+            <input type="text" id="search-input" placeholder="建物名や筐体名で検索...">
+            <div id="search-results" class="search-results hidden"></div>
+        </div>
+    </div>
+    
+    <!-- 現在地取得ボタン -->
+    <button id="current-location-btn" class="current-location-btn" title="現在地に移動">📍</button>
+</div>
+
+<script src="/static/js/map.js?v=10"></script>
+{% endblock %}

@@ -1,0 +1,433 @@
+from django.shortcuts import render, redirect
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+from django.views.decorators.csrf import csrf_exempt
+from django.db.models import Q, Count
+import json
+import uuid
+from .models import CustomUser, Pin, CabinetInfo
+
+
+# 認証ビュー
+def login_view(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        username = data.get('username')
+        password = data.get('password')
+        
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
+            return JsonResponse({'success': True})
+        else:
+            return JsonResponse({'success': False, 'error': 'Invalid credentials'}, status=401)
+    
+    return render(request, 'gamap/login.html')
+
+
+def register_view(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        username = data.get('username')
+        password = data.get('password')
+        
+        if CustomUser.objects.filter(username=username).exists():
+            return JsonResponse({'success': False, 'error': 'Username already exists'}, status=400)
+        
+        user = CustomUser.objects.create_user(username=username, password=password)
+        login(request, user)
+        return JsonResponse({'success': True})
+    
+    return render(request, 'gamap/register.html')
+
+
+def logout_view(request):
+    logout(request)
+    return redirect('map')
+
+
+# メインページビュー
+def map_view(request):
+    context = {
+        'user': request.user,
+    }
+    return render(request, 'gamap/map.html', context)
+
+
+@login_required
+def profile_view(request):
+    user = request.user
+    pins = user.pins.all()
+    
+    context = {
+        'user': user,
+        'pins': pins,
+    }
+    return render(request, 'gamap/profile.html', context)
+
+
+def advanced_search_view(request):
+    return render(request, 'gamap/advanced_search.html')
+
+
+# API ビュー
+@csrf_exempt
+@require_http_methods(["GET"])
+def get_pins_api(request):
+    """Map上に表示するピン一覧を取得"""
+    pins = Pin.objects.all().prefetch_related('cabinet_infos')
+    
+    data = []
+    for pin in pins:
+        cabinet_summaries = {}
+        for ci in pin.cabinet_infos.all():
+            cabinet_type = ci.get_cabinet_type_display()
+            if cabinet_type not in cabinet_summaries:
+                cabinet_summaries[cabinet_type] = {'count': 0, 'song_counts': {}, 'prices': {}}
+            cabinet_summaries[cabinet_type]['count'] += 1
+            
+            song_str = f"{ci.song_count}曲"
+            cabinet_summaries[cabinet_type]['song_counts'][song_str] = cabinet_summaries[cabinet_type]['song_counts'].get(song_str, 0) + 1
+            
+            price_str = ci.get_price_display()
+            cabinet_summaries[cabinet_type]['prices'][price_str] = cabinet_summaries[cabinet_type]['prices'].get(price_str, 0) + 1
+        
+        pin_data = {
+            'id': str(pin.id),
+            'latitude': pin.latitude,
+            'longitude': pin.longitude,
+            'building_name': pin.building_name,
+            'cabinet_summaries': cabinet_summaries,
+            'created_at': pin.created_at.isoformat(),
+        }
+        data.append(pin_data)
+    
+    return JsonResponse({'pins': data})
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def create_pin_api(request):
+    """一時的なピン座標をセッションに保存"""
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Not authenticated'}, status=401)
+    
+    data = json.loads(request.body)
+    latitude = data.get('latitude')
+    longitude = data.get('longitude')
+    
+    # 座標をセッションに一時保存（ピンはまだ作成しない）
+    import uuid
+    temp_pin_id = str(uuid.uuid4())
+    request.session['temp_pin'] = {
+        'id': temp_pin_id,
+        'latitude': latitude,
+        'longitude': longitude
+    }
+    
+    return JsonResponse({
+        'success': True,
+        'pin_id': temp_pin_id,
+    })
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def save_cabinet_info_api(request):
+    """筐体情報を保存（ピンも同時に作成）"""
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Not authenticated'}, status=401)
+    
+    data = json.loads(request.body)
+    pin_id = data.get('pin_id')
+    
+    cabinet_type = data.get('cabinet_type')
+    if cabinet_type == 'new':
+        cabinet_type = data.get('new_cabinet_type')
+        if not cabinet_type:
+            return JsonResponse({'error': 'Cabinet type is required'}, status=400)
+    
+    try:
+        # セッションから一時的なピン情報を取得（新規投稿の場合）
+        temp_pin = request.session.get('temp_pin')
+        if temp_pin and temp_pin.get('id') == pin_id:
+            # 新規ピンの場合（建物名と都道府県と一緒に保存）
+            pin = Pin.objects.create(
+                latitude=temp_pin['latitude'],
+                longitude=temp_pin['longitude'],
+                building_name=data.get('building_name', ''),
+                prefecture=data.get('prefecture', 'other'),
+                created_by=request.user
+            )
+            
+            # セッションから一時データを削除
+            if 'temp_pin' in request.session:
+                del request.session['temp_pin']
+        else:
+            # 既存ピンに筐体情報を追加する場合
+            try:
+                pin = Pin.objects.get(id=pin_id)
+            except Pin.DoesNotExist:
+                return JsonResponse({'error': 'Pin not found'}, status=404)
+        
+        cabinet_info = CabinetInfo.objects.create(
+            pin=pin,
+            building_name=pin.building_name,  # ピンの建物名を使用
+            cabinet_type=cabinet_type,
+            price=data.get('price', '100'),
+            song_count=data.get('song_count', 3),
+            machine_count=data.get('machine_count', 1),
+            prefecture=pin.prefecture,  # ピンの都道府県を使用
+            created_by=request.user,
+        )
+        
+        return JsonResponse({
+            'success': True,
+            'cabinet_info_id': str(cabinet_info.id),
+        })
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def get_pin_detail_api(request, pin_id):
+    """ピンの詳細情報を取得"""
+    try:
+        pin = Pin.objects.get(id=pin_id)
+    except Pin.DoesNotExist:
+        return JsonResponse({'error': 'Pin not found'}, status=404)
+    
+    cabinet_infos = []
+    for ci in pin.cabinet_infos.all():
+        comments = list(ci.comments.values('content', 'created_by__username', 'created_at'))
+        cabinet_infos.append({
+            'id': str(ci.id),
+            'building_name': ci.building_name,
+            'cabinet_type': ci.cabinet_type,
+            'cabinet_type_display': ci.get_cabinet_type_display(),
+            'price': ci.price,
+            'price_display': ci.get_price_display(),
+            'song_count': ci.song_count,
+            'machine_count': ci.machine_count,
+         abinet_infos.append({
+            'id': str(ci.id),
+            'building_name': ci.building_name,
+            'cabinet_type': ci.cabinet_type,
+            'cabinet_type_display': ci.get_cabinet_type_display(),
+            'price': ci.price,
+            'price_display': ci.get_price_display(),
+            'song_count': ci.song_count,
+            'machine_count': ci.machine_count,
+            'prefecture': ci.prefecture,
+            'prefecture_display': ci.get_prefecture_display()lding_name,
+        'prefecture': pin.prefecture,
+        'cabinet_infos': cabinet_infos,
+        'created_at': pin.created_at.isoformat(),
+    })
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def update_cabinet_info_api(request, cabinet_info_id):
+    """筐体情報を更新"""
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Not authenticated'}, status=401)
+    
+    try:
+        cabinet_info = CabinetInfo.objects.get(id=cabinet_info_id)
+    except CabinetInfo.DoesNotExist:
+        return JsonResponse({'error': 'Cabinet info not found'}, status=404)
+    
+    if cabinet_info.created_by != request.user:
+        return JsonResponse({'error': 'Unauthorized'}, status=403)
+    
+    data = json.loads(request.body)
+    cabinet_info.building_name = data.get('building_name', cabinet_info.building_name)
+    cabinet_info.price = data.get('price', cabinet_info.price)
+    cabinet_info.song_count = data.get('song_count', cabinet_info.song_count)
+    cabinet_info.machine_count = data.get('machine_count', cabinet_info.machine_count)
+    cabinet_info.prefecture = data.get('prefecture', cabinet_info.prefecture)
+    cabinet_info.save()
+    
+    return JsonResponse({'success': True})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def get_cabinet_info_api(request, cabinet_info_id):
+    """筐体情報を取得（編集用）"""
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Not authenticated'}, status=401)
+    
+    try:
+        cabinet_info = CabinetInfo.objects.get(id=cabinet_info_id)
+    except CabinetInfo.DoesNotExist:
+        return JsonResponse({'error': 'Cabinet info not found'}, status=404)
+    
+    if cabinet_info.created_by != request.user:
+        return JsonResponse({'error': 'Unauthorized'}, status=403)
+    
+    comments = Comment.objects.filter(cabinet_info=cabinet_info).values('content')
+    
+    return JsonResponse({
+        'id': str(cabinet_info.id),
+        'pin_id': str(cabinet_info.pin.id),
+        'building_name': cabinet_info.building_name,
+        'cabinet_type': cabinet_info.cabinet_type,
+        'price': cabinet_info.price,
+        'song_count': int(cabinet_info.song_count),
+        'machine_count': int(cabinet_info.machine_count),
+        'prefecture': cabinet_info.prefecture,
+        'comments': list(comments)
+    return JsonResponse({
+        'id': str(cabinet_info.id),
+        'pin_id': str(cabinet_info.pin.id),
+        'building_name': cabinet_info.building_name,
+        'cabinet_type': cabinet_info.cabinet_type,
+        'price': cabinet_info.price,
+        'song_count': int(cabinet_info.song_count),
+        'machine_count': int(cabinet_info.machine_count),
+        'prefecture': cabinet_info.prefecture,.objects.get(id=cabinet_info_id)
+    except CabinetInfo.DoesNotExist:
+        return JsonResponse({'error': 'Cabinet info not found'}, status=404)
+    
+    if cabinet_info.created_by != request.user:
+        return JsonResponse({'error': 'Unauthorized'}, status=403)
+    
+    data = json.loads(request.body)
+    
+    cabinet_type = data.get('cabinet_type')
+    if cabinet_type == 'new':
+        cabinet_type = data.get('new_cabinet_type')
+        if not cabinet_type:
+            return JsonResponse({'error': 'Cabinet type is required'}, status=400)
+    
+    # 筐体情報を更新
+    cabinet_info.building_name = data.get('building_name', '')
+    cabinet_info.cabinet_type = cabinet_type
+    cabinet_info.price = data.get('price', '100')
+    cabinet_info.song_count = data.get('song_count', 3)
+    cabinet_info.machine_count = data.get('machine_count', 1)
+    cabinet_info.prefecture = data.get('prefecture', 'other')
+    cabinet_info.save()
+    
+    # コメントを更新（既存コメントを削除して新規作成）
+    Comment.objects.filter(cabinet_info=cabinet_info).delete()
+    comments = data.get('comments', [])
+    for comment_text in comments:
+        if comment_text.strip():
+    
+@csrf_exempt
+@require_http_methods(["POST"])
+def delete_cabinet_info_api(request, cabinet_info_id):
+    """筐体情報を削除"""
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Not authenticated'}, status=401)
+    
+    try:
+        cabinet_info = CabinetInfo.objects.get(id=cabinet_info_id)
+    except CabinetInfo.DoesNotExist:
+        return JsonResponse({'error': 'Cabinet info not found'}, status=404)
+    
+    if cabinet_info.created_by != request.user:
+        return JsonResponse({'error': 'Unauthorized'}, status=403)
+    
+    pin = cabinet_info.pin
+    cabinet_info.delete()
+    
+    # ピンに情報がなくなったら削除
+    if not pin.cabinet_infos.exists():
+        pin.delete()
+    
+    return JsonResponse({'success': True})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def search_pins_api(request):
+    """ピンを検索"""
+    query = request.GET.get('q', '').strip()
+    
+    if not query:
+        return JsonResponse({'results': []})
+    
+    keywords = query.split()
+    query_filter = Q()
+    
+    for keyword in keywords:
+        # 筐体タイプと曲数の特別な検索
+        query_filter |= (
+            Q(cabinet_infos__building_name__icontains=keyword) |
+            Q(cabinet_infos__cabinet_type__icontains=keyword)
+        )
+    
+    pins = Pin.objects.filter(query_filter).distinct()
+    
+    results = []
+    for pin in pins:
+        for ci in pin.cabinet_infos.all():
+            results.append({
+                'pin_id': str(pin.id),
+                'building_name': ci.building_name,
+                'cabinet_type_display': ci.get_cabinet_type_display(),
+                'price': ci.get_price_display(),
+                'song_count': ci.song_count,
+                'prefecture': ci.get_prefecture_display(),
+            })
+    
+    return JsonResponse({'results': results})
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def advanced_search_api(request):
+    """詳細検索"""
+    query = Pin.objects.all().prefetch_related('cabinet_infos')
+    
+    # フィルタリング
+    building_name = request.GET.get('building_name', '').strip()
+    if building_name:
+        query = query.filter(cabinet_infos__building_name__icontains=building_name)
+    
+    price = request.GET.get('price', '').strip()
+    if price:
+        query = query.filter(cabinet_infos__price=price)
+    
+    song_count = request.GET.get('song_count')
+    if song_count:
+        query = query.filter(cabinet_infos__song_count=int(song_count))
+    
+    prefecture = request.GET.get('prefecture', '').strip()
+    if prefecture:
+        query = query.filter(cabinet_infos__prefecture=prefecture)
+    
+    cabinet_types = request.GET.getlist('cabinet_types')
+    logic = request.GET.get('cabinet_logic', 'or')  # 'and' or 'or'
+    
+    if cabinet_types:
+        if logic == 'and':
+            for ct in cabinet_types:
+                query = query.filter(cabinet_infos__cabinet_type=ct)
+        else:
+            query = query.filter(cabinet_infos__cabinet_type__in=cabinet_types)
+    
+    query = query.distinct()
+    
+    results = []
+    for pin in query:
+        for ci in pin.cabinet_infos.all():
+            results.append({
+                'pin_id': str(pin.id),
+                'latitude': pin.latitude,
+                'longitude': pin.longitude,
+                'building_name': ci.building_name,
+                'cabinet_type_display': ci.get_cabinet_type_display(),
+                'price': ci.get_price_display(),
+                'song_count': ci.song_count,
+                'prefecture': ci.get_prefecture_display(),
+            })
+    
+    return JsonResponse({'results': results})
+

@@ -1,0 +1,366 @@
+{% extends 'gamap/base.html' %}
+
+{% block title %}詳細検索 - Gamap{% endblock %}
+
+{% block content %}
+<div class="advanced-search-container">
+    <div class="search-filters">
+        <h1>詳細検索</h1>
+        
+        <div class="filter-section">
+            <label for="search-building">建物名</label>
+            <input type="text" id="search-building" placeholder="建物名を入力...">
+        </div>
+        
+        <div class="filter-section">
+            <label for="search-price">料金</label>
+            <select id="search-price">
+                <option value="">すべて</option>
+                <option value="100">100円</option>
+                <option value="200">200円</option>
+                <option value="300">300円</option>
+                <option value="400">400円</option>
+                <option value="500">500円以上</option>
+                <option value="free">フリー</option>
+            </select>
+        </div>
+        
+        <div class="filter-section">
+            <label for="search-song-count">曲数</label>
+            <select id="search-song-count">
+                <option value="">すべて</option>
+                <option value="1">1曲</option>
+                <option value="2">2曲</option>
+                <option value="3">3曲</option>
+                <option value="4">4曲</option>
+                <option value="5">5曲</option>
+                <option value="6">6曲</option>
+                <option value="7">7曲</option>
+                <option value="8">8曲</option>
+                <option value="9">9曲</option>
+                <option value="10">10曲以上</option>
+            </select>
+        </div>
+        
+        <div class="filter-section">
+            <label for="search-prefecture">都道府県</label>
+            <select id="search-prefecture">
+                <option value="">すべて</option>
+                <option value="other">その他</option>
+                <option value="hokkaido">北海道</option>
+                <option value="aomori">青森県</option>
+                <option value="iwate">岩手県</option>
+                <option value="miyagi">宮城県</option>
+                <option value="akita">秋田県</option>
+                <option value="yamagata">山形県</option>
+                <option value="fukushima">福島県</option>
+                <option value="ibaraki">茨城県</option>
+                <option value="tochigi">栃木県</option>
+                <option value="gunma">群馬県</option>
+                <option value="saitama">埼玉県</option>
+                <option value="chiba">千葉県</option>
+                <option value="tokyo">東京都</option>
+                <option value="kanagawa">神奈川県</option>
+                <option value="niigata">新潟県</option>
+                <option value="toyama">富山県</option>
+                <option value="ishikawa">石川県</option>
+                <option value="fukui">福井県</option>
+                <option value="yamanashi">山梨県</option>
+                <option value="nagano">長野県</option>
+                <option value="gifu">岐阜県</option>
+                <option value="shizuoka">静岡県</option>
+                <option value="aichi">愛知県</option>
+                <option value="mie">三重県</option>
+                <option value="shiga">滋賀県</option>
+                <option value="kyoto">京都府</option>
+                <option value="osaka">大阪府</option>
+                <option value="hyogo">兵庫県</option>
+                <option value="nara">奈良県</option>
+                <option value="wakayama">和歌山県</option>
+                <option value="tottori">鳥取県</option>
+                <option value="shimane">島根県</option>
+                <option value="okayama">岡山県</option>
+                <option value="hiroshima">広島県</option>
+                <option value="yamaguchi">山口県</option>
+                <option value="tokushima">徳島県</option>
+                <option value="kagawa">香川県</option>
+                <option value="ehime">愛媛県</option>
+                <option value="kochi">高知県</option>
+                <option value="fukuoka">福岡県</option>
+                <option value="saga">佐賀県</option>
+                <option value="nagasaki">長崎県</option>
+                <option value="kumamoto">熊本県</option>
+                <option value="oita">大分県</option>
+                <option value="miyazaki">宮崎県</option>
+                <option value="kagoshima">鹿児島県</option>
+                <option value="okinawa">沖縄県</option>
+            </select>
+        </div>
+        
+        <div class="filter-section">
+            <label>筐体名</label>
+            <div class="cabinet-type-checkboxes" id="cabinet-checkboxes">
+                <!-- 動的に生成 -->
+            </div>
+            
+            <div class="logic-toggle">
+                <label>
+                    <input type="radio" name="cabinet_logic" value="or" checked> OR検索（いずれか一つ）
+                </label>
+                <label>
+                    <input type="radio" name="cabinet_logic" value="and"> AND検索（すべて）
+                </label>
+            </div>
+        </div>
+        
+        <button id="search-btn" class="btn-primary">検索</button>
+    </div>
+    
+    <div class="search-results-section">
+        <div class="results-header">
+            <div class="sort-section">
+                <label for="sort-select">並び替え:</label>
+                <select id="sort-select">
+                    <option value="distance">現在地からの距離順</option>
+                    <option value="newest" selected>新しい順</option>
+                    <option value="oldest">古い順</option>
+                </select>
+            </div>
+        </div>
+        <div id="search-results" class="search-results-list"></div>
+    </div>
+</div>
+
+<script src="/static/js/advanced-search.js?v=6"></script>
+
+<style>
+.advanced-search-container {
+    display: flex;
+    gap: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.search-filters {
+    width: 300px;
+    background-color: #f5f5f5;
+    padding: 20px;
+    border-radius: 8px;
+}
+
+.search-filters h1 {
+    margin-top: 0;
+    font-size: 24px;
+}
+
+.filter-section {
+    margin-bottom: 20px;
+}
+
+.filter-section label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+    color: #333;
+}
+
+.filter-section input[type="text"],
+.filter-section select {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.cabinet-type-checkboxes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cabinet-type-checkboxes label {
+    display: flex;
+    align-items: center;
+    font-weight: normal;
+    margin-bottom: 0;
+}
+
+.cabinet-type-checkboxes input {
+    margin-right: 8px;
+}
+
+.logic-toggle {
+    margin-top: 15px;
+    padding: 10px 0;
+}
+
+.logic-toggle label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: normal;
+}
+
+#search-btn {
+    width: 100%;
+    padding: 12px;
+    background-color: #2c3e50;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+#search-btn:hover {
+    background-color: #1a252f;
+}
+
+.search-results-section {
+    flex: 1;
+}
+
+.results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding: 10px 0;
+}
+
+.sort-section {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sort-section label {
+    font-weight: 500;
+    color: #2c3e50;
+}
+
+.sort-section select {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background-color: white;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.sort-section select:focus {
+    outline: none;
+    border-color: #2c3e50;
+}
+
+.search-results-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 15px;
+}
+
+.result-card {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+.prefecture-label {
+    font-size: 14px;
+    color: #666;
+    margin: 0 0 10px 0;
+}
+    padding: 15px;
+    background-color: white;
+}
+
+.pin-location {
+.cabinet-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+.cabinet-tab-btn {
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background-color: #f5f5f5;
+    cursor: pointer;
+    font-size: 12px;
+}
+.cabinet-tab-btn.active {
+    background-color: #2c3e50;
+    color: #fff;
+    border-color: #2c3e50;
+}
+.cabinet-tab-content {
+    background-color: #f9f9f9;
+    border-left: 3px solid #2c3e50;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+.cabinet-tab {
+    display: none;
+}
+.cabinet-tab.active {
+    display: block;
+}
+.no-cabinet {
+    color: #999;
+    font-size: 12px;
+}
+    color: #999;
+    font-size: 12px;
+    margin: 5px 0 15px 0;
+}
+
+.pin-cabinets {
+    margin-bottom: 15px;
+}
+
+.cabinet-item {
+    margin-bottom: 10px;
+    padding: 10px;
+    background-color: #f9f9f9;
+    border-left: 3px solid #2c3e50;
+}
+
+.cabinet-item p {
+    margin: 0 0 5px 0;
+}
+
+.cabinet-item ul {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 14px;
+}
+
+.result-card h3 {
+    margin: 0 0 10px 0;
+    color: #333;
+}
+
+.result-card p {
+    margin: 5px 0;
+    font-size: 14px;
+    color: #666;
+}
+
+.result-card-actions {
+    margin-top: 15px;
+}
+
+.result-card-actions a {
+    display: inline-block;
+    padding: 8px 12px;
+    background-color: #2c3e50;
+    color: white;
+    text-decoration: none;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.result-card-actions a:hover {
+    background-color: #1a252f;
+}
+</style>
+{% endblock %}
