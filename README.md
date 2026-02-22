@@ -205,3 +205,4 @@ MIT License
 ## サポート
 
 質問や問題がある場合は Issue を作成してください。
+# gamap
